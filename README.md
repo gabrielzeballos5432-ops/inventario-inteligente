@@ -13,7 +13,7 @@ Sistema de gestion de inventario para Salon de Belleza Zoom con reconocimiento d
 
 ```text
 backend/                  API REST y modelo de datos
-mobile/inventario_app/    Aplicacion movil Flutter
+mobile/                   Aplicacion movil Flutter
 dataset/                  Imagenes y etiquetas para entrenar YOLO
 scripts/                  Utilidades (deploy, backup)
 backups/                  Respaldos SQL
@@ -102,7 +102,7 @@ Categorias, Marcas y Proveedores son destinos del mismo menu, igual que Clientes
 ### 3. Aplicacion movil (Android)
 
 ```powershell
-cd mobile\inventario_app
+cd mobile
 flutter pub get
 flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000
 ```
@@ -118,7 +118,7 @@ flutter run --dart-define=API_BASE_URL=http://192.168.x.x:8000
 No requiere herramientas adicionales; ideal para la laptop sin compilar nada nativo:
 
 ```powershell
-cd mobile\inventario_app
+cd mobile
 flutter run -d chrome
 ```
 
@@ -129,7 +129,7 @@ La app abre en el navegador apuntando a `localhost:8000` (sin camara: la detecci
 Requiere Visual Studio con la carga "Desarrollo de escritorio con C++". La app corre en la laptop conectada al backend local (`localhost:8000` por defecto), sin el modulo de camara (la deteccion usa imagenes de disco):
 
 ```powershell
-cd mobile\inventario_app
+cd mobile
 flutter run -d windows
 ```
 

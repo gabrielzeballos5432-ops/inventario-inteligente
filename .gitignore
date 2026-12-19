@@ -13,19 +13,19 @@ venv-ocr/
 *.db
 
 # Flutter / mobile
-mobile/inventario_app/build/
-mobile/inventario_app/.dart_tool/
-mobile/inventario_app/.packages
-mobile/inventario_app/.flutter-plugins
-mobile/inventario_app/.flutter-plugins-dependencies
-mobile/inventario_app/pubspec.lock
-mobile/inventario_app/android/.gradle/
-mobile/inventario_app/android/app/build/
-mobile/inventario_app/ios/Pods/
-mobile/inventario_app/ios/.symlinks/
-mobile/inventario_app/ios/Flutter/Flutter.framework/
-mobile/inventario_app/ios/Flutter/Flutter.podspec
-mobile/inventario_app/ios/Runner.xcworkspace/xcuserdata/
+mobile/build/
+mobile/.dart_tool/
+mobile/.packages
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+mobile/pubspec.lock
+mobile/android/.gradle/
+mobile/android/app/build/
+mobile/ios/Pods/
+mobile/ios/.symlinks/
+mobile/ios/Flutter/Flutter.framework/
+mobile/ios/Flutter/Flutter.podspec
+mobile/ios/Runner.xcworkspace/xcuserdata/
 
 # IDE
 .vscode/

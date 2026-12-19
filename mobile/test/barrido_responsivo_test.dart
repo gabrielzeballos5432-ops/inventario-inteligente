@@ -112,6 +112,9 @@ void main() {
     'utilidad_neta_estimada_bob': '309135.79',
     'nota': 'Estimación de prueba.',
   };
+  // Sin esto, el mock responde [] a /api/health y la app imprime
+  // "consultarEstadoServidor FALLA", que parece un error de la suite.
+  datos['/api/health'] = {'estado': 'ok', 'yolo_disponible': true};
 
   for (final (tamano, escala) in _casos) {
     final nombre =

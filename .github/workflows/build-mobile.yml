@@ -4,12 +4,12 @@ on:
   push:
     branches: [main]
     paths:
-      - "mobile/inventario_app/**"
+      - "mobile/**"
       - ".github/workflows/build-mobile.yml"
   pull_request:
     branches: [main]
     paths:
-      - "mobile/inventario_app/**"
+      - "mobile/**"
   workflow_dispatch:
 
 jobs:
@@ -18,7 +18,7 @@ jobs:
 
     defaults:
       run:
-        working-directory: mobile/inventario_app
+        working-directory: mobile
 
     steps:
       - name: Checkout
@@ -45,10 +45,10 @@ jobs:
         uses: actions/cache@v4
         with:
           path: |
-            mobile/inventario_app/.dart_tool
-            mobile/inventario_app/.packages
-            mobile/inventario_app/.pub-cache
-          key: ${{ runner.os }}-pub-${{ hashFiles('mobile/inventario_app/pubspec.yaml') }}
+            mobile/.dart_tool
+            mobile/.packages
+            mobile/.pub-cache
+          key: ${{ runner.os }}-pub-${{ hashFiles('mobile/pubspec.yaml') }}
           restore-keys: |
             ${{ runner.os }}-pub-
 
@@ -65,16 +65,16 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: app-arm64-v8a-release
-          path: mobile/inventario_app/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          path: mobile/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
 
       - name: Upload APK (armeabi-v7a)
         uses: actions/upload-artifact@v4
         with:
           name: app-armeabi-v7a-release
-          path: mobile/inventario_app/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
+          path: mobile/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
 
       - name: Upload APK (x86_64)
         uses: actions/upload-artifact@v4
         with:
           name: app-x86_64-release
-          path: mobile/inventario_app/build/app/outputs/flutter-apk/app-x86_64-release.apk
+          path: mobile/build/app/outputs/flutter-apk/app-x86_64-release.apk
