@@ -302,4 +302,4 @@ El reconocimiento depende de `app/models/best.pt`. **Ese archivo no se versiona*
 
 ## App movil
 
-El frontend movil esta en `mobile/inventario_app`. La app apunta por defecto a `http://10.0.2.2:8000` (emulador Android); usa `--dart-define=API_BASE_URL=http://IP_LOCAL:8000` en un dispositivo real.
+El frontend movil esta en `mobile/`. La app apunta por defecto a `http://10.0.2.2:8000` (emulador Android); usa `--dart-define=API_BASE_URL=http://IP_LOCAL:8000` en un dispositivo real.

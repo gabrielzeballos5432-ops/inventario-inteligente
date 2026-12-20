@@ -18,7 +18,7 @@ $ErrorActionPreference = "Stop"
 
 $projectRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $backendPath = Join-Path $projectRoot "backend"
-$mobilePath = Join-Path $projectRoot "mobile\inventario_app"
+$mobilePath = Join-Path $projectRoot "mobile"
 
 if ($Detener) {
     Write-Host "Cerrando el backend local..." -ForegroundColor Yellow
