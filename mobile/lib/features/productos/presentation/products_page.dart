@@ -848,7 +848,8 @@ class _ProductFormDialogState extends State<_ProductFormDialog> {
     } else {
       setState(() {
         _saving = false;
-        _error = 'No se pudo guardar el producto';
+        _error = context.read<InventarioProvider>().errorFormularioProducto ??
+            'No se pudo guardar el producto';
       });
     }
   }
@@ -902,7 +903,7 @@ class _ProductFormDialogState extends State<_ProductFormDialog> {
       maxLength: 500,
       minLines: 1,
       maxLines: 3,
-      decoration: const InputDecoration(labelText: 'Descripcion'),
+      decoration: const InputDecoration(labelText: 'Descripción'),
     );
     final codigoBarras = TextFormField(
       controller: _codigoBarrasController,
@@ -990,7 +991,7 @@ class _ProductFormDialogState extends State<_ProductFormDialog> {
         if (snapshot.hasError) {
           return const InputDecorator(
             decoration: InputDecoration(
-              labelText: 'Categoria',
+              labelText: 'Categoría',
               errorText: 'No se pudieron cargar las categorías',
             ),
             child: Text('Sin conexión con el servidor'),
@@ -1029,7 +1030,7 @@ class _ProductFormDialogState extends State<_ProductFormDialog> {
             ),
           ],
           onChanged: (v) => setState(() => _categoriaId = v),
-          decoration: const InputDecoration(labelText: 'Categoria'),
+          decoration: const InputDecoration(labelText: 'Categoría'),
         );
       },
     );

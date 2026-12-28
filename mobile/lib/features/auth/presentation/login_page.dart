@@ -29,7 +29,7 @@ class _LoginPageState extends State<LoginPage> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     context.read<AuthProvider>().login(
-          _emailController.text.trim(),
+          _emailController.text.trim().toLowerCase(),
           _passwordController.text,
         );
   }
@@ -99,7 +99,7 @@ class _LoginPageState extends State<LoginPage> {
                               obscureText: !_showPassword,
                               onFieldSubmitted: (_) => _submit(),
                               decoration: InputDecoration(
-                                labelText: 'Contrasena',
+                                labelText: 'Contraseña',
                                 prefixIcon: const Icon(Icons.lock_outline),
                                 errorMaxLines: 2,
                                 suffixIcon: IconButton(

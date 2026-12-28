@@ -280,6 +280,10 @@ class _ComprasTabState extends State<_ComprasTab> {
   List<Map<String, dynamic>> _productos = [];
   List<Map<String, dynamic>> _monedas = [];
   List<Map<String, dynamic>> _todasLasMonedas = [];
+  // Nombres por id para el historial: la compra solo trae proveedor_id y
+  // producto_id, y "Proveedor #5" no le dice nada a quien revisa.
+  Map<int, String> _nombreProveedor = {};
+  Map<int, String> _nombreProducto = {};
   bool _cargando = true;
   String? _error;
 
@@ -287,6 +291,25 @@ class _ComprasTabState extends State<_ComprasTab> {
   void initState() {
     super.initState();
     _cargar();
+  }
+
+  static Map<int, String> _nombresPorId(List<Map<String, dynamic>> filas) => {
+        for (final fila in filas)
+          if (fila['id'] is int) fila['id'] as int: '${fila['nombre'] ?? ''}',
+      };
+
+  String _proveedorDe(Map<String, dynamic> compra) {
+    final id = compra['proveedor_id'];
+    if (id == null) return 'Sin proveedor';
+    return _nombreProveedor[id] ?? 'Proveedor #$id';
+  }
+
+  String _fechaCompra(Map<String, dynamic> compra) {
+    final texto = '${compra['fecha_factura'] ?? compra['fecha_creacion'] ?? ''}';
+    final fecha = DateTime.tryParse(texto);
+    if (fecha == null) return '';
+    return '${fecha.day.toString().padLeft(2, '0')}/'
+        '${fecha.month.toString().padLeft(2, '0')}/${fecha.year} · ';
   }
 
   Future<void> _cargar() async {
@@ -305,6 +328,8 @@ class _ComprasTabState extends State<_ComprasTab> {
       if (!mounted) return;
       setState(() {
         _compras = resultado[0];
+        _nombreProveedor = _nombresPorId(resultado[1]);
+        _nombreProducto = _nombresPorId(resultado[2]);
         _proveedores = resultado[1]
             .where((fila) => fila['activo'] == true)
             .toList();
@@ -414,7 +439,7 @@ class _ComprasTabState extends State<_ComprasTab> {
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                     subtitle: Text(
-                      '${compra['proveedor_id'] == null ? 'Sin proveedor' : 'Proveedor #${compra['proveedor_id']}'} · '
+                      '${_fechaCompra(compra)}${_proveedorDe(compra)} · '
                       '${compra['numero_factura'] ?? 'Sin factura'} · '
                       '${compra['moneda_codigo']} ${_numero(compra['total_moneda'])} '
                       '(Bs ${_numero(compra['total_bob'])})',
@@ -424,7 +449,10 @@ class _ComprasTabState extends State<_ComprasTab> {
                           in (compra['detalles'] as List<dynamic>? ?? []))
                         ListTile(
                           dense: true,
-                          title: Text('Producto #${detalle['producto_id']}'),
+                          title: Text(
+                            _nombreProducto[detalle['producto_id']] ??
+                                'Producto #${detalle['producto_id']}',
+                          ),
                           subtitle: Text(
                             '${detalle['cantidad']} unidades · '
                             'costo unitario final Bs ${_numero(detalle['costo_unitario_final_bob'])}',
@@ -3124,7 +3152,7 @@ class _GastosTabState extends State<_GastosTab> {
                   ),
                   DataCell(Text(_periodoGasto(gasto))),
                   DataCell(Text(_numero(gasto['monto_bob'] ?? gasto['monto']))),
-                  DataCell(Text(_pagado(gasto).toStringAsFixed(2))),
+                  DataCell(Text(_numero(_pagado(gasto)))),
                   DataCell(Text(_numero(gasto['saldo_pendiente_bob']))),
                   DataCell(
                     _estadoGasto(gasto['estado'] as String? ?? 'pendiente'),
@@ -3752,7 +3780,12 @@ class _ReporteTabState extends State<_ReporteTab> {
           .reporteFinanciero(
             fechaInicio: _iso(_inicio),
             fechaFin: _iso(_fin),
-            sucursalId: _sucursalId,
+            // Con una sola sucursal no hay selector: se pide el reporte de
+            // todas, porque el de una sucursal deja fuera sueldos y bonos y
+            // el negocio veia una utilidad mayor a la real.
+            sucursalId: SucursalController.instance.sucursales.length > 1
+                ? _sucursalId
+                : null,
           );
       if (!mounted) return;
       setState(() {

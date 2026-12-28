@@ -8,6 +8,7 @@ import '../network/api_client.dart';
 import '../services/product_service.dart';
 import '../services/detection_service.dart';
 import '../services/local_db_service.dart';
+import '../utils/mensaje_error.dart';
 
 class InventarioProvider extends ChangeNotifier {
   final ProductService _productService;
@@ -188,29 +189,34 @@ class InventarioProvider extends ChangeNotifier {
     ]);
   }
 
+  /// Motivo del ultimo alta/edicion rechazada, para mostrarlo dentro del
+  /// formulario ("El código "IGR-60" ya lo usa..."). No va a [error]: ese
+  /// pinta un aviso en la lista de productos, que sigue cargada y bien.
+  String? errorFormularioProducto;
+
   Future<bool> crearProducto(Map<String, dynamic> payload) async {
+    errorFormularioProducto = null;
     try {
       await _productService.createProduct(payload);
-      await cargarInventario();
-      return true;
     } catch (e) {
-      _error = 'No se pudo registrar el producto';
-      notifyListeners();
+      errorFormularioProducto = mensajeDeError(e);
       return false;
     }
+    await cargarInventario();
+    return true;
   }
 
   Future<bool> actualizarProducto(
       int id, Map<String, dynamic> payload) async {
+    errorFormularioProducto = null;
     try {
       await _productService.updateProduct(id, payload);
-      await cargarInventario();
-      return true;
     } catch (e) {
-      _error = 'No se pudo actualizar el producto';
-      notifyListeners();
+      errorFormularioProducto = mensajeDeError(e);
       return false;
     }
+    await cargarInventario();
+    return true;
   }
 
   Future<bool> desactivarProducto(int id) async {
