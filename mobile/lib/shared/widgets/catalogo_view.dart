@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme.dart';
 import '../../core/utils/mensaje_error.dart';
+import '../../core/utils/texto_busqueda.dart';
 import 'boton_seguro.dart';
 import 'section_card.dart';
 
@@ -67,7 +68,7 @@ class _CatalogoViewState<T> extends State<CatalogoView<T>> {
         : _filtro.isEmpty
         ? items
         : items
-              .where((i) => widget.textoBusqueda(i).toLowerCase().contains(_filtro))
+              .where((i) => coincideBusqueda(_filtro, [widget.textoBusqueda(i)]))
               .toList();
 
     return RefreshIndicator(

@@ -15,6 +15,7 @@ import '../../../core/services/operaciones_service.dart';
 import '../../../shared/widgets/section_card.dart';
 import '../../../shared/widgets/boton_seguro.dart';
 import '../../../core/utils/mensaje_error.dart';
+import '../../../core/utils/texto_busqueda.dart';
 import '../../../core/utils/validaciones.dart';
 
 /// Registro rapido de ventas pensado para teclado.
@@ -46,6 +47,10 @@ class _SalesPageState extends State<SalesPage> {
 
   final List<_ItemVenta> _items = [];
   bool _montoEditado = false;
+
+  /// Producto elegido de la lista de sugerencias (busqueda por nombre).
+  int? _elegidoId;
+  int _resaltado = 0;
   String? _errorCaptura;
   String _tipoVenta = 'minorista';
   int? _clienteId;
@@ -116,7 +121,8 @@ class _SalesPageState extends State<SalesPage> {
       '${centavos ~/ 100}.${(centavos % 100).toString().padLeft(2, '0')}';
 
   /// Para mostrar (`18.450,00`); [_bs] es el formato que va al API.
-  static String _montoTexto(int centavos) => FormatoNumero.monto(centavos / 100);
+  static String _montoTexto(int centavos) =>
+      FormatoNumero.monto(centavos / 100);
   static String _bsTexto(int centavos) => FormatoNumero.bs(centavos / 100);
 
   static int _deDouble(double valor) => (valor * 100).round();
@@ -128,12 +134,22 @@ class _SalesPageState extends State<SalesPage> {
   // Captura del producto
   // ---------------------------------------------------------------------------
 
-  /// Busca por el codigo propio de la tienda (sku); si no hay coincidencia,
-  /// prueba con el codigo de barras para que tambien funcione un lector.
+  /// Producto de la captura. Si se eligió de la lista de sugerencias, es ese.
+  /// Si no, busca por el codigo propio de la tienda (sku) y luego por el
+  /// codigo de barras, para que tambien funcione un lector.
   ProductoConStock? _productoActual() {
+    final productos = context.read<InventarioProvider>().productos;
+    if (_elegidoId != null) {
+      for (final p in productos) {
+        if (p.activo && p.id == _elegidoId) return p;
+      }
+    }
+    return _porCodigoExacto(productos);
+  }
+
+  ProductoConStock? _porCodigoExacto(List<ProductoConStock> productos) {
     final codigo = _codigoController.text.trim().toLowerCase();
     if (codigo.isEmpty) return null;
-    final productos = context.read<InventarioProvider>().productos;
     for (final p in productos) {
       if (p.activo && p.sku?.trim().toLowerCase() == codigo) return p;
     }
@@ -165,8 +181,66 @@ class _SalesPageState extends State<SalesPage> {
         : _bs(_precioListaCentavos(producto) * cantidad);
   }
 
+  static const _maxSugerencias = 6;
+
+  /// Productos que coinciden con lo escrito en "Código o nombre" cuando no
+  /// es un código exacto: cada palabra puede estar en el nombre, la
+  /// descripción, el código o el código de barras, sin importar tildes ni
+  /// orden ("tinte 6" encuentra "Igora Royal 6-0 tinte"). Primero los que
+  /// tienen stock. Quien vende no tiene por qué recordar los códigos.
+  List<ProductoConStock> _sugerencias() {
+    final texto = _codigoController.text.trim();
+    if (texto.isEmpty || _elegidoId != null) return const [];
+    final productos = context.read<InventarioProvider>().productos;
+    if (_porCodigoExacto(productos) != null) return const [];
+    final encontrados =
+        productos
+            .where(
+              (p) =>
+                  p.activo &&
+                  coincideBusqueda(texto, [
+                    p.nombre,
+                    p.descripcion,
+                    p.sku,
+                    p.codigoBarras,
+                  ]),
+            )
+            .toList()
+          ..sort((a, b) {
+            final conStock =
+                (b.stockActual > 0 ? 1 : 0) - (a.stockActual > 0 ? 1 : 0);
+            if (conStock != 0) return conStock;
+            return paraBuscar(a.nombre).compareTo(paraBuscar(b.nombre));
+          });
+    return encontrados;
+  }
+
+  /// Pasa el producto elegido de la lista a la captura y salta a Cantidad.
+  void _elegir(ProductoConStock producto) {
+    setState(() {
+      _elegidoId = producto.id;
+      _resaltado = 0;
+      _codigoController.text =
+          producto.sku ?? producto.codigoBarras ?? producto.nombre;
+      _errorCaptura = null;
+      _montoEditado = false;
+      _recalcularMonto();
+    });
+    _enfocar(_cantidadFocus, _cantidadController);
+  }
+
+  /// Flechas arriba/abajo en el campo Código mueven la sugerencia resaltada.
+  bool _moverResaltado(int paso) {
+    final total = _sugerencias().take(_maxSugerencias).length;
+    if (total == 0) return false;
+    setState(() => _resaltado = (_resaltado + paso) % total);
+    return true;
+  }
+
   void _alCambiarCodigo(String _) {
     setState(() {
+      _elegidoId = null;
+      _resaltado = 0;
       _errorCaptura = null;
       _montoEditado = false;
       _recalcularMonto();
@@ -191,8 +265,10 @@ class _SalesPageState extends State<SalesPage> {
     final monto = _aCentavos(_montoController.text);
     if (producto == null) {
       error = _codigoController.text.trim().isEmpty
-          ? 'Escribe el código del producto.'
-          : 'No existe un producto con ese código.';
+          ? 'Escribe el código o el nombre del producto.'
+          : _sugerencias().isEmpty
+          ? _sinCoincidencias()
+          : 'Elige el producto de la lista.';
       foco = _codigoFocus;
       campo = _codigoController;
     } else if (cantidad <= 0) {
@@ -253,15 +329,25 @@ class _SalesPageState extends State<SalesPage> {
       return;
     }
     if (_productoActual() == null) {
-      setState(() => _errorCaptura = 'No existe un producto con ese código.');
+      final sugerencias = _sugerencias();
+      if (sugerencias.isNotEmpty) {
+        _elegir(sugerencias[_resaltado.clamp(0, sugerencias.length - 1)]);
+        return;
+      }
+      setState(() => _errorCaptura = _sinCoincidencias());
       _enfocar(_codigoFocus, _codigoController);
       return;
     }
     _enfocar(_cantidadFocus, _cantidadController);
   }
 
+  String _sinCoincidencias() =>
+      'Ningún producto coincide con "${_codigoController.text.trim()}".';
+
   void _limpiarCaptura() {
     _codigoController.clear();
+    _elegidoId = null;
+    _resaltado = 0;
     _cantidadController.text = '1';
     _montoController.clear();
     _montoEditado = false;
@@ -549,6 +635,18 @@ class _SalesPageState extends State<SalesPage> {
                     if (evento is KeyDownEvent) _alEnter();
                     return KeyEventResult.handled;
                   }
+                  // Flechas: recorren las sugerencias del campo Código.
+                  final flecha = switch (evento.logicalKey) {
+                    LogicalKeyboardKey.arrowDown => 1,
+                    LogicalKeyboardKey.arrowUp => -1,
+                    _ => 0,
+                  };
+                  if (flecha != 0 &&
+                      evento is! KeyUpEvent &&
+                      _codigoFocus.hasFocus &&
+                      _moverResaltado(flecha)) {
+                    return KeyEventResult.handled;
+                  }
                   return KeyEventResult.ignored;
                 },
                 child: Column(
@@ -686,10 +784,10 @@ class _SalesPageState extends State<SalesPage> {
       controller: _codigoController,
       focusNode: _codigoFocus,
       textInputAction: TextInputAction.next,
-      textCapitalization: TextCapitalization.characters,
       decoration: const InputDecoration(
-        labelText: 'Código',
-        prefixIcon: Icon(Icons.qr_code_2),
+        labelText: 'Código o nombre',
+        hintText: 'Ej.: IGR-60 o "tinte 6"',
+        prefixIcon: Icon(Icons.search),
       ),
       onChanged: _alCambiarCodigo,
       onEditingComplete: () {},
@@ -728,8 +826,18 @@ class _SalesPageState extends State<SalesPage> {
       ajustar: true,
     );
 
+    final sugerencias = producto == null
+        ? _sugerencias()
+        : const <ProductoConStock>[];
+    // Si ya hay un error de captura en pantalla no se repite el aviso.
     final noEncontrado =
-        producto == null && _codigoController.text.trim().isNotEmpty;
+        producto == null &&
+        sugerencias.isEmpty &&
+        _errorCaptura == null &&
+        _codigoController.text.trim().isNotEmpty;
+    final listaSugerencias = sugerencias.isEmpty
+        ? null
+        : _listaSugerencias(sugerencias);
 
     return SectionCard(
       child: Column(
@@ -752,6 +860,11 @@ class _SalesPageState extends State<SalesPage> {
             )
           else ...[
             codigo,
+            // En el teléfono la lista va pegada al campo, encima del teclado.
+            if (listaSugerencias != null) ...[
+              const SizedBox(height: 8),
+              listaSugerencias,
+            ],
             const SizedBox(height: 12),
             descripcion,
             const SizedBox(height: 12),
@@ -765,15 +878,98 @@ class _SalesPageState extends State<SalesPage> {
               ],
             ),
           ],
+          if (ancho && listaSugerencias != null) ...[
+            const SizedBox(height: 8),
+            listaSugerencias,
+          ],
           if (noEncontrado) ...[
             const SizedBox(height: 8),
             Text(
-              'No existe un producto activo con el código '
-              '"${_codigoController.text.trim()}".',
+              '${_sinCoincidencias()} Prueba con otra parte del nombre.',
               style: TextStyle(color: context.paleta.negativo),
             ),
           ],
         ],
+      ),
+    );
+  }
+
+  /// Lista de productos que coinciden con lo escrito. Enter o un toque elige
+  /// el resaltado; las flechas lo mueven.
+  Widget _listaSugerencias(List<ProductoConStock> sugerencias) {
+    final visibles = sugerencias.take(_maxSugerencias).toList();
+    final resaltado = _resaltado.clamp(0, visibles.length - 1);
+    final esquema = Theme.of(context).colorScheme;
+    final restantes = sugerencias.length - visibles.length;
+    return Container(
+      decoration: BoxDecoration(
+        border: Border.all(color: esquema.outlineVariant),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < visibles.length; i++)
+            _filaSugerencia(visibles[i], i == resaltado),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+            child: Text(
+              restantes > 0
+                  ? 'Y $restantes más: escribe otra palabra para afinar.'
+                  : '↑ ↓ para moverte · Enter o toca para elegir',
+              style: TextStyle(fontSize: 13, color: context.textoSecundario),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _filaSugerencia(ProductoConStock p, bool resaltado) {
+    final esquema = Theme.of(context).colorScheme;
+    final disponible = p.stockActual - _unidadesEnVenta(p.id);
+    final precio = _tipoVenta == 'mayorista' && p.precioMayor != null
+        ? p.precioMayor!
+        : p.precioVenta;
+    final detalle = [
+      if ((p.sku ?? '').trim().isNotEmpty) p.sku!.trim(),
+      FormatoNumero.bs(precio),
+      disponible > 0 ? 'Saldo $disponible' : 'Sin stock',
+    ].join(' · ');
+    return Material(
+      color: resaltado
+          ? esquema.primary.withValues(alpha: 0.16)
+          : Colors.transparent,
+      child: InkWell(
+        canRequestFocus: false,
+        onTap: () => _elegir(p),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                p.nombre,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                detalle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: disponible > 0
+                      ? context.textoSecundario
+                      : context.paleta.negativo,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -1114,8 +1310,8 @@ class _SalesPageState extends State<SalesPage> {
             Padding(
               padding: const EdgeInsets.all(12),
               child: Text(
-                'Escribe un código y Enter: pasa a Cantidad, luego a Monto, '
-                'y Enter agrega el producto.',
+                'Escribe el código o parte del nombre y Enter: pasa a Cantidad, '
+                'luego a Monto, y Enter agrega el producto.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: context.textoSecundario),
               ),
