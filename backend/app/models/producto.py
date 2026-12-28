@@ -1,5 +1,6 @@
 from sqlalchemy import (
     Column,
+    Index,
     Integer,
     String,
     Boolean,
@@ -9,6 +10,7 @@ from sqlalchemy import (
     CheckConstraint,
     Text,
     func,
+    text,
 )
 from sqlalchemy.orm import relationship
 
@@ -24,6 +26,10 @@ class Producto(Base):
             "precio_mayor IS NULL OR precio_mayor > 0", name="chk_precio_mayor_positivo"
         ),
         CheckConstraint("stock_minimo >= 0", name="chk_stock_minimo_no_negativo"),
+        # El codigo propio (sku) no distingue mayusculas: en venta se busca sin
+        # distinguirlas, y "IGR-60" e "igr-60" eran dos productos con el mismo
+        # codigo (la venta siempre tomaba el primero).
+        Index("uq_producto_sku_lower", text("lower(sku)"), unique=True),
     )
 
     id = Column(Integer, primary_key=True, index=True)
