@@ -23,6 +23,7 @@ import '../../../shared/widgets/boton_seguro.dart';
 import '../../../shared/widgets/botones_dialogo.dart';
 import '../../../core/utils/mensaje_error.dart';
 import '../../../core/utils/formato_numero.dart';
+import '../../../core/utils/texto_busqueda.dart';
 
 class ProductsPage extends StatefulWidget {
   const ProductsPage({super.key});
@@ -58,16 +59,15 @@ class _ProductsPageState extends State<ProductsPage> {
   }
 
   List<ProductoConStock> _productosFiltrados(List<ProductoConStock> productos) {
-    final query = _textoBusqueda.trim().toLowerCase();
     return productos.where((p) {
       // El buscador filtra por nombre y tambien por codigo de barras, de
       // forma que un escaneo con la camara encuentre el producto sin tener que
-      // escribir su nombre ni la etiqueta.
-      final matchTexto = query.isEmpty ||
-          p.nombre.toLowerCase().contains(query) ||
-          (p.sku != null && p.sku!.toLowerCase().contains(query)) ||
-          (p.codigoBarras != null &&
-              p.codigoBarras!.toLowerCase().contains(query));
+      // escribir su nombre ni la etiqueta. No distingue tildes: "peroxido"
+      // encuentra "Peróxido".
+      final matchTexto = coincideBusqueda(
+        _textoBusqueda,
+        [p.nombre, p.sku, p.codigoBarras],
+      );
       final matchCategoria = _filtroCategoria == null ||
           p.categoriaId == _filtroCategoria;
       return matchTexto && matchCategoria;
@@ -215,6 +215,18 @@ return ListView(
             child: Padding(
               padding: EdgeInsets.all(40),
               child: CircularProgressIndicator(),
+            ),
+          )
+        else if (productos.isNotEmpty &&
+            _productosFiltrados(productos).isEmpty)
+          // Sin este aviso la pantalla quedaba vacia y parecia que la lista
+          // no habia cargado.
+          SectionCard(
+            child: Text(
+              _textoBusqueda.trim().isEmpty
+                  ? 'No hay productos en esta categoría.'
+                  : 'Ningún producto coincide con "${_textoBusqueda.trim()}". '
+                      'Prueba con parte del nombre o el código.',
             ),
           )
         else
@@ -848,7 +860,8 @@ class _ProductFormDialogState extends State<_ProductFormDialog> {
     } else {
       setState(() {
         _saving = false;
-        _error = 'No se pudo guardar el producto';
+        _error = context.read<InventarioProvider>().errorFormularioProducto ??
+            'No se pudo guardar el producto';
       });
     }
   }
@@ -902,7 +915,7 @@ class _ProductFormDialogState extends State<_ProductFormDialog> {
       maxLength: 500,
       minLines: 1,
       maxLines: 3,
-      decoration: const InputDecoration(labelText: 'Descripcion'),
+      decoration: const InputDecoration(labelText: 'Descripción'),
     );
     final codigoBarras = TextFormField(
       controller: _codigoBarrasController,
@@ -990,7 +1003,7 @@ class _ProductFormDialogState extends State<_ProductFormDialog> {
         if (snapshot.hasError) {
           return const InputDecorator(
             decoration: InputDecoration(
-              labelText: 'Categoria',
+              labelText: 'Categoría',
               errorText: 'No se pudieron cargar las categorías',
             ),
             child: Text('Sin conexión con el servidor'),
@@ -1029,7 +1042,7 @@ class _ProductFormDialogState extends State<_ProductFormDialog> {
             ),
           ],
           onChanged: (v) => setState(() => _categoriaId = v),
-          decoration: const InputDecoration(labelText: 'Categoria'),
+          decoration: const InputDecoration(labelText: 'Categoría'),
         );
       },
     );

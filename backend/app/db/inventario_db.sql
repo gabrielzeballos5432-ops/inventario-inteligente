@@ -461,6 +461,8 @@ CREATE INDEX idx_producto_categoria ON producto(categoria_id);
 CREATE INDEX idx_producto_marca ON producto(marca_id);
 CREATE INDEX idx_producto_proveedor ON producto(proveedor_id);
 CREATE INDEX idx_producto_nombre ON producto(nombre);
+-- El código propio no distingue mayúsculas (la venta lo busca así).
+CREATE UNIQUE INDEX uq_producto_sku_lower ON producto (lower(sku));
 CREATE INDEX idx_movimiento_producto ON movimiento(producto_id);
 CREATE INDEX idx_movimiento_usuario ON movimiento(usuario_id);
 CREATE INDEX idx_movimiento_sesion ON movimiento(sesion_id);

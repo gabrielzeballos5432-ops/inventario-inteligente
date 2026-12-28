@@ -54,6 +54,22 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Antes todo fallo decia "Credenciales invalidas o servidor no
+  /// disponible": quien se equivocaba de clave no sabia si revisar la clave
+  /// o el servidor.
+  static String mensajeLoginFallido(Object error) {
+    if (error is ApiException) {
+      if (error.statusCode == 401) return 'Correo o contraseña incorrectos.';
+      if (error.statusCode == 403) {
+        return 'Esta cuenta está desactivada. Pide al administrador que la reactive.';
+      }
+      if (error.statusCode == 422) return 'Revisa el correo y la contraseña.';
+      return 'El servidor tuvo un problema (${error.statusCode}). Intenta de nuevo.';
+    }
+    return 'No se pudo conectar con el servidor. Revisa la conexión o '
+        '"Configurar servidor".';
+  }
+
   Future<void> login(String email, String password) async {
     _status = AuthStatus.loading;
     notifyListeners();
@@ -82,7 +98,7 @@ class AuthProvider extends ChangeNotifier {
       _errorMsg = null;
     } catch (e) {
       _status = AuthStatus.error;
-      _errorMsg = 'Credenciales invalidas o servidor no disponible';
+      _errorMsg = mensajeLoginFallido(e);
     }
     notifyListeners();
   }

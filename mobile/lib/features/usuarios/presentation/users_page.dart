@@ -713,7 +713,7 @@ class _UserFormDialogState extends State<_UserFormDialog> {
                   decoration: InputDecoration(
                     labelText: _isEditing
                         ? 'Nueva contraseña (opcional)'
-                        : 'Contrasena',
+                        : 'Contraseña',
                     errorMaxLines: 2,
                     suffixIcon: IconButton(
                       onPressed: () =>

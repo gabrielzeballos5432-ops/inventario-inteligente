@@ -12,6 +12,7 @@ import '../../../core/providers/cola_movimientos_controller.dart';
 import '../../../core/providers/inventario_provider.dart';
 import '../../../core/providers/servidor_controller.dart';
 import '../../../core/providers/sucursal_controller.dart';
+import '../../../core/utils/texto_busqueda.dart';
 import '../../../core/utils/validaciones.dart';
 import '../../../shared/widgets/boton_seguro.dart';
 
@@ -638,6 +639,10 @@ class _MovimientoDialogState extends State<MovimientoDialog> {
             initialSelection: fila.productoId,
             expandedInsets: EdgeInsets.zero,
             enableFilter: true,
+            // Sin tildes: "peroxido" tiene que encontrar "Peróxido".
+            filterCallback: (entradas, filtro) => entradas
+                .where((e) => coincideBusqueda(filtro, [e.label]))
+                .toList(),
             requestFocusOnTap: true,
             enabled: !_guardando,
             menuHeight: 220,

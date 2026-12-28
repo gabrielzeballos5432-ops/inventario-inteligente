@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import get_db
@@ -38,6 +39,40 @@ async def obtener_producto(
     return producto
 
 
+async def _validar_codigos_libres(
+    db: AsyncSession,
+    sku: str | None,
+    codigo_barras: str | None,
+    excluir_id: int | None = None,
+) -> None:
+    """Rechaza un codigo propio o de barras que ya use otro producto, sin
+    distinguir mayusculas. Incluye los dados de baja: siguen reservando el
+    codigo en la base y chocarian con el indice unico."""
+    for columna, valor, nombre in (
+        (Producto.sku, sku, "código"),
+        (Producto.codigo_barras, codigo_barras, "código de barras"),
+    ):
+        if not valor or not valor.strip():
+            continue
+        consulta = select(Producto.nombre, Producto.activo).where(
+            func.lower(func.trim(columna)) == valor.strip().lower()
+        )
+        if excluir_id is not None:
+            consulta = consulta.where(Producto.id != excluir_id)
+        fila = (await db.execute(consulta.limit(1))).first()
+        if fila is not None:
+            baja = " (dado de baja)" if not fila.activo else ""
+            raise HTTPException(
+                status_code=400,
+                detail=f'El {nombre} "{valor.strip()}" ya lo usa el producto '
+                f'"{fila.nombre}"{baja}.',
+            )
+
+
+def _limpio(valor: str | None) -> str | None:
+    return valor.strip() if valor and valor.strip() else None
+
+
 @router.post("/", response_model=ProductoOut, status_code=status.HTTP_201_CREATED)
 async def crear_producto(
     body: ProductoCreate,
@@ -46,9 +81,10 @@ async def crear_producto(
     sucursal_id: int = Depends(get_sucursal_activa),
 ):
     repo = ProductoRepository(db)
+    await _validar_codigos_libres(db, body.sku, body.codigo_barras)
     producto = Producto(
-        sku=body.sku,
-        codigo_barras=body.codigo_barras,
+        sku=_limpio(body.sku),
+        codigo_barras=_limpio(body.codigo_barras),
         nombre=body.nombre,
         descripcion=body.descripcion,
         categoria_id=body.categoria_id,
@@ -96,7 +132,14 @@ async def actualizar_producto(
     producto = await repo.obtener_por_id(producto_id)
     if producto is None:
         raise HTTPException(status_code=404, detail="Producto no encontrado")
-    for campo, valor in body.model_dump(exclude_unset=True).items():
+    cambios = body.model_dump(exclude_unset=True)
+    await _validar_codigos_libres(
+        db, cambios.get("sku"), cambios.get("codigo_barras"), excluir_id=producto_id
+    )
+    for campo in ("sku", "codigo_barras"):
+        if campo in cambios:
+            cambios[campo] = _limpio(cambios[campo])
+    for campo, valor in cambios.items():
         # null en una columna NOT NULL no es "borrar": se ignora. Antes llegaba
         # a PostgreSQL y respondia un 409 de "valor ya en uso".
         if valor is None and campo in _NO_NULOS:
